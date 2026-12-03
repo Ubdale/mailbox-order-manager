@@ -42,3 +42,9 @@ next-env.d.ts
 
 /src/generated/prisma
 !.env.example
+
+# Prisma agent skills installed by `prisma init` (not part of the project)
+/.agents/
+/.claude/skills/
+/.windsurf/
+/skills-lock.json
