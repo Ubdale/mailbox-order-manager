@@ -4,6 +4,7 @@ import {
   ForbiddenError,
   InvalidTransitionError,
   NotFoundError,
+  UnauthorizedError,
   ValidationError,
   toErrorResponse,
 } from "@/src/errors";
@@ -14,6 +15,7 @@ describe("toErrorResponse", () => {
     [new NotFoundError("missing"), 404, "NOT_FOUND"],
     [new InvalidTransitionError("nope"), 409, "INVALID_TRANSITION"],
     [new ForbiddenError("denied"), 403, "FORBIDDEN"],
+    [new UnauthorizedError("who?"), 401, "UNAUTHORIZED"],
   ] as const)("maps %s to %i", (err, status, code) => {
     const res = toErrorResponse(err);
     expect(res.status).toBe(status);
