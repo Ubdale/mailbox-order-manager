@@ -101,4 +101,35 @@ export const orderRepository = {
     const { count } = await db.order.updateMany({ where: { id, status: from }, data: { status: to } });
     return count === 1;
   },
+
+  /**
+   * Locks up to `limit` of the oldest PENDING orders for the rest of the
+   * transaction. SKIP LOCKED makes concurrent workers pick different orders
+   * instead of waiting on (or double-processing) the same one.
+   * Must be called inside a transaction.
+   */
+  async lockPendingIds(tx: Db, limit: number): Promise<string[]> {
+    const rows = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM orders
+      WHERE status = 'PENDING'
+      ORDER BY created_at, id
+      LIMIT ${limit}
+      FOR UPDATE SKIP LOCKED`;
+    return rows.map((r) => r.id);
+  },
+
+  /**
+   * Locks orders that have been PROVISIONING for longer than `olderThanMs`
+   * (judged by updated_at, which the status change sets). Must be called inside a transaction.
+   */
+  async lockStaleProvisioningIds(tx: Db, olderThanMs: number): Promise<string[]> {
+    // updated_at is a UTC timestamp without time zone (as Prisma writes it).
+    const rows = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM orders
+      WHERE status = 'PROVISIONING'
+        AND updated_at < (now() AT TIME ZONE 'UTC') - make_interval(secs => ${olderThanMs / 1000}::double precision)
+      ORDER BY updated_at, id
+      FOR UPDATE SKIP LOCKED`;
+    return rows.map((r) => r.id);
+  },
 };

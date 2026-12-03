@@ -29,16 +29,38 @@ export const mailboxRepository = {
     await db.mailbox.update({ where: { id }, data: { status, lastError } });
   },
 
-  /** Moves every mailbox of the order that is in one of `from` to `to`. Returns how many changed. */
+  /**
+   * Compare-and-set: only updates if the mailbox is still in `from`.
+   * Returns false if something else (e.g. stale-order recovery) changed it first.
+   */
+  async setStatusIfCurrent(
+    db: Db,
+    id: string,
+    from: MailboxStatus,
+    to: MailboxStatus,
+    lastError: string | null = null,
+  ): Promise<boolean> {
+    const { count } = await db.mailbox.updateMany({
+      where: { id, status: from },
+      data: { status: to, lastError },
+    });
+    return count === 1;
+  },
+
+  /**
+   * Moves every mailbox of the order that is in one of `from` to `to`, and sets
+   * lastError (cleared when omitted). Returns how many changed.
+   */
   async setStatusWhere(
     db: Db,
     orderId: string,
     from: readonly MailboxStatus[],
     to: MailboxStatus,
+    lastError: string | null = null,
   ): Promise<number> {
     const { count } = await db.mailbox.updateMany({
       where: { orderId, status: { in: [...from] } },
-      data: { status: to, ...(to === "PENDING" ? { lastError: null } : {}) },
+      data: { status: to, lastError },
     });
     return count;
   },
