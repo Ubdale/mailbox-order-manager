@@ -134,6 +134,16 @@ All responses are JSON. Errors always look like `{ "error": { "code", "message",
 
 Status codes: 400 validation error, 401 not logged in or wrong credentials, 403 not allowed, 404 not found (another customer's order is also 404), 409 invalid status transition.
 
+## Deploy to Render
+
+[render.yaml](render.yaml) is a Render Blueprint that creates two services: the **web app** and the **background worker**. Vercel can't host the worker, because it doesn't run long-lived processes.
+
+1. In Render, go to **New → Blueprint** and pick this repository.
+2. When asked, enter `DATABASE_URL` for both services. Use the **direct** connection string (for Neon, the host without `-pooler`). `SESSION_SECRET` is generated for you.
+3. Deploy. Migrations run before each web deploy (`preDeployCommand`). Seed once from your machine, pointing at the same database: `npx prisma db seed`.
+
+Both services use the paid `starter` plan, because background workers have no free plan. The region is `ohio`, to sit next to a Neon `us-east-2` database. Change either in `render.yaml` if needed.
+
 ## Troubleshooting
 
 - **Every test fails with "Vitest failed to find the current suite" on Windows.** Run tests through `npm test`, not `npx vitest`. The npm scripts start Vitest through [scripts/vitest.mjs](scripts/vitest.mjs), which fixes a lowercase drive letter (`e:\...`) that otherwise makes Node load Vitest twice.
