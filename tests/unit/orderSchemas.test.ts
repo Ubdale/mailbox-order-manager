@@ -4,7 +4,6 @@ import {
   idempotencyKeySchema,
   listOrdersQuerySchema,
   loginSchema,
-  signupSchema,
 } from "@/src/validation/orderSchemas";
 
 describe("createOrderSchema", () => {
@@ -55,17 +54,6 @@ describe("listOrdersQuerySchema", () => {
     });
     expect(listOrdersQuerySchema.safeParse({ status: "DONE" }).success).toBe(false);
     expect(listOrdersQuerySchema.safeParse({ pageSize: "500" }).success).toBe(false);
-  });
-});
-
-describe("signupSchema", () => {
-  it("normalizes email and requires an 8+ character password", () => {
-    expect(signupSchema.parse({ email: " New@Example.com ", password: "12345678" })).toEqual({
-      email: "new@example.com",
-      password: "12345678",
-    });
-    expect(signupSchema.safeParse({ email: "new@example.com", password: "1234567" }).success).toBe(false);
-    expect(signupSchema.safeParse({ email: "not-an-email", password: "12345678" }).success).toBe(false);
   });
 });
 

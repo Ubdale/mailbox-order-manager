@@ -279,29 +279,6 @@ main {
   margin: 0.35rem 0 1.5rem;
 }
 
-.auth-footer {
-  margin-top: 1.25rem;
-  padding-top: 1.25rem;
-  border-top: 1px solid var(--border);
-  text-align: center;
-  font-size: 0.9rem;
-  color: var(--muted);
-}
-
-.demo-accounts {
-  margin-top: 1rem;
-  padding: 0.75rem 0.9rem;
-  border-radius: var(--radius);
-  background: var(--panel-muted);
-  border: 1px dashed var(--border-strong);
-  font-size: 0.83rem;
-  color: var(--muted);
-}
-
-.demo-accounts strong {
-  color: var(--text-soft);
-}
-
 /* ───────────── Forms ───────────── */
 form.stack {
   display: flex;

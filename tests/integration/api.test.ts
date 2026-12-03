@@ -23,7 +23,6 @@ vi.mock("@/src/auth/session", async () => {
 });
 
 const { POST: login } = await import("@/app/api/auth/login/route");
-const { POST: signup } = await import("@/app/api/auth/signup/route");
 const { GET: listOrders, POST: createOrder } = await import("@/app/api/orders/route");
 const { GET: getOrder } = await import("@/app/api/orders/[id]/route");
 const { POST: retryOrder } = await import("@/app/api/orders/[id]/retry/route");
@@ -76,37 +75,6 @@ describe("POST /api/auth/login", () => {
     const res = await login(jsonRequest("/api/auth/login", "{not json"), undefined);
     expect(res.status).toBe(400);
     expect((await res.json()).error.code).toBe("VALIDATION_ERROR");
-  });
-});
-
-describe("POST /api/auth/signup", () => {
-  it("creates a customer, starts a session and returns 201", async () => {
-    const res = await signup(jsonRequest("/api/auth/signup", { email: "Fresh@Example.test", password: "long-enough" }), undefined);
-
-    expect(res.status).toBe(201);
-    const body = (await res.json()) as { user: User };
-    expect(body.user).toMatchObject({ email: "fresh@example.test", role: "customer" });
-    expect(session.started.map((u) => u.id)).toEqual([body.user.id]);
-  });
-
-  it("returns 400 for a taken email or a short password, without starting a session", async () => {
-    const existing = await createUser();
-
-    const taken = await signup(jsonRequest("/api/auth/signup", { email: existing.email, password: "long-enough" }), undefined);
-    const short = await signup(jsonRequest("/api/auth/signup", { email: "x@example.test", password: "short" }), undefined);
-
-    expect(taken.status).toBe(400);
-    expect((await taken.json()).error.message).toBe("An account with this email already exists");
-    expect(short.status).toBe(400);
-    expect(session.started).toEqual([]);
-  });
-
-  it("ignores any role in the body: signups are always customers", async () => {
-    const res = await signup(
-      jsonRequest("/api/auth/signup", { email: "sneaky@example.test", password: "long-enough", role: "admin" }),
-      undefined,
-    );
-    expect(((await res.json()) as { user: User }).user.role).toBe("customer");
   });
 });
 

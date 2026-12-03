@@ -1,33 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { getPrisma } from "@/src/db/prisma";
-import { UnauthorizedError, ValidationError } from "@/src/errors";
+import { UnauthorizedError } from "@/src/errors";
 import { AuthService } from "@/src/services/AuthService";
 import { createUser } from "./factories";
-
-describe("AuthService.signup", () => {
-  it("creates a customer with a bcrypt hash that can then log in", async () => {
-    const auth = new AuthService(getPrisma());
-
-    const user = await auth.signup({ email: "new@example.test", password: "long-enough" });
-
-    expect(user).toMatchObject({ email: "new@example.test", role: "customer" });
-    const row = await getPrisma().user.findUniqueOrThrow({ where: { id: user.id } });
-    expect(row.passwordHash).toMatch(/^\$2[aby]\$/);
-    expect(row.passwordHash).not.toContain("long-enough");
-    await expect(auth.login({ email: "new@example.test", password: "long-enough" })).resolves.toEqual(user);
-  });
-
-  it("rejects an email that is already registered with a 400 on the email field", async () => {
-    const existing = await createUser("admin");
-    const auth = new AuthService(getPrisma());
-
-    const attempt = auth.signup({ email: existing.email, password: "long-enough" });
-
-    await expect(attempt).rejects.toBeInstanceOf(ValidationError);
-    await expect(attempt).rejects.toMatchObject({ details: [{ path: "email" }] });
-    expect(await getPrisma().user.count()).toBe(1);
-  });
-});
 
 describe("AuthService.login", () => {
   it("returns the user for correct credentials, without the password hash", async () => {
