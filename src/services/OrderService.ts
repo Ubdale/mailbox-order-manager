@@ -10,7 +10,7 @@ import type {
   PageRequest,
   User,
 } from "@/src/domain/types";
-import { InvalidTransitionError, NotFoundError } from "@/src/errors";
+import { ForbiddenError, InvalidTransitionError, NotFoundError } from "@/src/errors";
 import { Prisma, type PrismaClient } from "@/src/generated/prisma/client";
 import { auditLogRepository } from "@/src/repositories/auditLogRepository";
 import { mailboxRepository } from "@/src/repositories/mailboxRepository";
@@ -50,6 +50,9 @@ export class OrderService {
     input: CreateOrderInput,
     idempotencyKey: string,
   ): Promise<CreateOrderResult> {
+    if (user.role !== "customer") {
+      throw new ForbiddenError("Only customers can create orders");
+    }
     const existing = await orderRepository.findByIdempotencyKey(this.prisma, user.id, idempotencyKey);
     if (existing) return { order: existing, created: false };
 

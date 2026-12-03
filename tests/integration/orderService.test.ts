@@ -57,6 +57,13 @@ describe("OrderService.create", () => {
     expect(await getPrisma().order.count()).toBe(1);
   });
 
+  it("only customers can create orders", async () => {
+    const admin = await createUser("admin");
+
+    await expect(service().create(admin, input, "k1")).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await getPrisma().order.count()).toBe(0);
+  });
+
   it("creates exactly one order when 10 requests with the same key race", async () => {
     const customer = await createUser();
 
