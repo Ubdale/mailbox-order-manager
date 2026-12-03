@@ -1,116 +1,102 @@
 # AI work log
 
-This project was built on 2026-12-03 by Claude Code (Claude Opus 5.5), working with the repository owner. It records:
-- how the work was split up
-- what the owner decided
-- what went wrong and how it was fixed
-- what was verified, and how
+This project was built by the repository owner working with **Claude Code (Claude Opus 5.5)** in a single session, 2026-12-03 to 2026-12-04, on Windows 11 with Node 24.
 
-## How we worked
+Everything below comes from that session and from `git log`. Anything that couldn't be checked from those sources is marked **TODO** for the owner to fill in.
 
-- The owner wrote `CLAUDE.md`, covering the stack, layering rules, correctness requirements and working style.
-- Before each phase, the AI proposed a short plan and waited for approval. Anything the spec didn't cover was asked as a question, not assumed.
-- Each logical step got its own commit. After each phase, `npm run typecheck && npm test` was run and failures were fixed. Phases 2–4 were the exception: no database was available, so their integration tests could only run in Phase 5 (see below).
+## Planning approach
 
-## Decisions made by the owner
+- **Rules first.** Before any code, the owner pasted a `CLAUDE.md` with:
+  - the stack;
+  - non-negotiable architecture rules: layers, a pure state machine, every status change audited in one transaction, a Strategy for providers, typed errors;
+  - correctness requirements: idempotency key, `SKIP LOCKED`, valid transitions, authorization in services;
+  - a working style: *"Before coding a phase, propose a short plan and wait for approval"*, small commits, `npm run typecheck && npm test` after each phase, and *"Never invent requirements. Ask if something is unclear."*
+- **Plan, then approve, then build, one phase at a time.** Claude proposed a phased plan and listed the open questions. The owner answered them, and each phase started only after an explicit "approved". Questions that came up mid-phase (mailbox status values, retry scope, worker concurrency, crash recovery, who may create orders) went to the owner, not to assumptions.
+- **Verification per phase.** Typecheck, lint and tests ran after each phase. Real-database tests were held back until a database existed (see Phase 5), and the reports said so explicitly instead of claiming success.
+- **A final phase with its own plan:** remove out-of-scope features, audit against the spec, write the docs, then check a fresh clone.
+
+## Key prompts
+
+These are quoted from the session, and shortened where marked with `[…]`.
+
+1. **Rules:** the pasted `CLAUDE.md` described above.
+2. **Answers and plan corrections:**
+   > *"Answers (from the spec): 1. Auth: real login with seeded users (email + password, hashed with bcrypt), session in an httpOnly cookie. […] 2. Order fields: domain, provider (google|microsoft), mailboxCount (1–50), idempotencyKey. Add a Mailbox table […] 4. UI is required: customer order list, create form, order detail (per-mailbox status + audit log); admin list with status + provider filters, pagination, retry button. 5. Worker: polls every 3s by default, plus a `--once` flag […] Plan gaps to add: Mailbox table, admin filters + pagination, and the final docs phase […]"*
+3. **Design decisions in one line:**
+   > *"approved, parallel 5, option b"*
+   
+   This meant up to 5 mailboxes in parallel per order, and failing orders left stuck in PROVISIONING after a crash.
+4. **Changing infrastructure when Docker wasn't available:**
+   > *"approved, customers only and use this db: postgresql://neondb_owner:[redacted]@ep-green-lab-[…].neon.tech/neondb?[…]"*
+5. **The final phase:**
+   > *"We're in the final phase. Propose a short plan first, wait for my OK, then do these one at a time with a separate commit for each: 1. Remove public signup. […] 2. Audit against the spec. […] 6. Clean-clone check. […]"*
+
+## Times Claude was wrong, and how it was corrected
+
+| # | What went wrong | Caught by | Fix |
+|---|---|---|---|
+| 1 | **The first plan had gaps.** It had no `Mailbox` table, no admin status and provider filters or pagination, and no docs phase. | **Owner** (*"Plan gaps to add: …"*) | Added to the plan before coding. The Mailbox table landed in Phase 2 (`19a29ee`), filters and pagination in Phase 5 (`7fe4e15`), and docs in Phase 6. |
+| 2 | **Business logic in components.** `/admin/orders` and `/orders/new` checked `user.role` themselves, `OrdersTable` showed Retry based on `status === "FAILED"`, and the detail page counted mailbox statuses. This broke the "no business logic in components" rule. | **Owner's spec audit** in the final phase. Claude named the role checks in its plan, and the owner confirmed moving them. | `404cc1c`, `2c65cd0`, `34b1ded`: the service now owns `listAllOrders()`, `assertCanCreateOrders()`, `canRetry` and the mailbox summary. |
+| 3 | **Scope creep: public sign-up.** When the owner couldn't log in, Claude offered to add a sign-up page and built it on request (`88edac1`). The spec asks for seeded users only. | **Owner** (final phase, step 1) | Removed in `d5e06e2`. |
+| 4 | **The admin password was shown on the public login page.** The UI redesign (`5e65068`) added a "demo accounts" box. Claude flagged the risk when shipping it. | **Owner** decided to remove it | Removed in `d5e06e2`. The logins are now only in the README. |
+| 5 | **Windows Vitest drive-letter bug.** Every suite failed with "Vitest failed to find the current suite". The cause: under Git Bash the working directory was `e:\test`, but Vitest normalized its root to `E:`, so Node loaded Vitest twice. | **Claude**, while verifying Phase 1 (not the owner) | `d53f4c9`: [scripts/vitest.mjs](../scripts/vitest.mjs) upper-cases the drive letter, and every test script goes through it. |
+
+Other mistakes Claude made and fixed itself before committing:
+- **Unstable sort order** in two places: mailboxes sorted by a shared `created_at`, and audit rows tie-broken by a random UUID. Fixed with a `position` column and a BIGSERIAL id, before the migration was applied anywhere (`19a29ee`).
+- **A test that could never fail** in the two-workers test: it built a Set of `address#index`, which is unique by construction. Fixed by giving each order its own domain and asserting the Set of real addresses (`da730eb`).
+- **zod 4 checked the email format before trimming,** so `" Admin@Example.com "` was rejected. Fixed with `string().trim().toLowerCase().pipe(z.email())` (`c249103`).
+- **`withErrorHandling` swallowed Next.js control-flow signals,** turning a prerender bailout into a logged 500. Fixed with `unstable_rethrow` (`7370600`).
+- **The first free-tier launcher failed its own kill test** (`22b6f02`): on Windows, npm and the shell sat between the launcher and the real processes, so killing the worker left the web app running. Fixed by starting `next` and `tsx` directly with Node, before the commit.
+- **Prisma's 2s transaction-start limit** failed on cold connections to Neon (about 240ms per round trip, measured). Fixed by raising `maxWait`/`timeout` (`ab1c7b5`).
+
+## Timeline (from commit timestamps, +05:00)
+
+Each phase runs from the last commit of the previous phase to its own last commit. These spans include time spent waiting for the owner's replies and approvals, so they measure elapsed time, not active work.
+
+| Phase | Commits | Ended | Duration |
+|---|---|---|---|
+| 0. Scaffold (Next.js, Prisma, Vitest, compose, CLAUDE.md, LF endings) | `9081865` → `8aa305c` | 12-03 18:05 | **TODO**: session start isn't in git |
+| 1. Domain (state machine, errors, Vitest fix) | `d53f4c9` → `a3eb99f` | 12-03 18:52 | 46 min |
+| 2. Data layer (schema, migration, seed, repositories) | `e446f5c` → `cef4dd3` | 12-03 18:59 | 8 min |
+| 3. Services, providers, auth | `23bc478` → `4364cad` | 12-03 19:05 | 5 min |
+| 4. Worker (SKIP LOCKED, concurrency, crash recovery) | `02e37ad` → `da730eb` | 12-03 19:12 | 8 min |
+| 5. API + UI, first real database (Neon), first integration test run | `ab1c7b5` → `7fe4e15` | 12-03 23:06 | 3 h 54 min (mostly waiting for a database; Docker wasn't installed) |
+| 6. Docs + first clean-clone check | `51ecf35` → `b154222` | 12-03 23:15 | 9 min |
+| After launch: Render blueprint (free tier), sign-up, UI redesign | `797e71c` → `5e65068` | 12-03 23:44 | 29 min |
+| Final phase: remove sign-up, spec audit fixes, README, ARCHITECTURE, this log | `d5e06e2` → this commit | 12-04 | see the final row |
+
+- **Total elapsed from the first commit (18:05) to the end of the docs work (12-04 00:04):** about **6 h**, including idle time. Phase 0 isn't counted, because its start time is unknown.
+- **TODO (owner):** the session start time, and how much of Phase 5's 3 h 54 min was active work versus waiting (installing Docker, setting up Neon).
+- **TODO (owner):** time spent outside the session: creating the GitHub repo, setting up Render, recording the demo video.
+
+## What the owner decided
 
 | Topic | Decision |
-| --- | --- |
-| Auth | Email and password (bcrypt), session in an httpOnly cookie, roles customer and admin. Seed 1 admin and 2 customers. The AI picked iron-session over NextAuth because it's simpler for credentials-only login. |
-| Order fields | `domain`, `provider` (google or microsoft), `mailboxCount` (1–50), `idempotencyKey`, plus a `Mailbox` table |
-| Mailbox addresses | Generated as `mailbox1..N@domain` |
-| Mock providers | Delay on every call, about 20% random failure, both configurable through env |
-| Mailbox statuses | PENDING, PROVISIONING, ACTIVE, FAILED. The order is ACTIVE only if all mailboxes succeed, otherwise FAILED, and the per-mailbox results are kept. |
+|---|---|
+| Auth | Email and password (bcrypt), httpOnly session cookie, roles customer and admin; seed 1 admin + 2 customers. Claude picked iron-session over NextAuth as simpler for credentials-only login. |
+| Order and mailbox model | `domain`, `provider`, `mailboxCount` (1–50), `idempotencyKey`. A `Mailbox` table with addresses `mailbox1..N@domain`. |
+| Mailbox outcome | The order is ACTIVE only if every mailbox succeeds, otherwise FAILED, and the per-mailbox results are kept. |
 | Retry | Admin only. Re-provisions only the FAILED mailboxes. |
-| Audit on creation | Yes: none → PENDING, with the customer as actor |
-| Worker transitions | System only (the AI's proposal, approved) |
-| Errors | `UnauthorizedError` (401) added as a 5th error type |
-| Worker concurrency | Up to 5 mailboxes in parallel per order |
-| Worker crash | Option (b): fail stale PROVISIONING orders so an admin can retry them. The AI runs this check on every poll instead of only at startup, so a running worker also cleans up after a crashed one. This change was reported to the owner. |
-| Order creation | Customers only |
-| UI | Customer list, create form and detail page. Admin list with filters, pagination and retry. |
-| Database | Docker wasn't available on the dev machine, so the owner provided a Neon Postgres. |
-| Prisma agent skills | `prisma init` installed agent skill files; the owner chose to gitignore them. |
+| Audit | Order creation is logged too (none → PENDING, by the customer). |
+| Worker | Polls every 3s, `--once` flag, up to 5 mailboxes in parallel, stale PROVISIONING orders become FAILED (option b). |
+| Errors | `UnauthorizedError` (401) added as a 5th error type. |
+| Who creates orders | Customers only. |
+| Database | Neon Postgres (`neondb`, plus `neondb_test` for integration tests). Docker wasn't installed at first. |
+| Hosting | Render (it can run the long-lived worker, Vercel can't), on the free tier, with the web app and worker in one service. |
+| Scope | Public sign-up removed and the login-page demo hint removed (final phase). |
 
-## Timeline
+## Verification
 
-### Phase 0: Scaffold
-- Next.js 16.5, strict TypeScript, Prisma 7.10, zod 4, Vitest 5, docker-compose (Postgres 17 plus a `mailbox_test` database).
-- npm picked a Prisma 8 **release candidate** for the CLI next to a 7.10 client. The AI pinned both to 7.10.1.
-- `@types/node@20` conflicted with Vitest's peer dependencies. The AI bumped it to `^24` to match the Node version in use.
-- `prisma init` also downloaded agent skill files (`.claude/skills`, `.agents`, `.windsurf`, `skills-lock.json`), which nobody asked for. The AI left them out of git and asked the owner, who chose to gitignore them.
-- `.gitattributes` forces LF line endings. Git on the dev machine converts to CRLF by default.
+- **Tests:** 139 tests in 11 files pass against Neon (unit and integration), as of `e5a38c3`. That includes the 10-request idempotency race and the two-worker `SKIP LOCKED` test.
+- **Manual end-to-end runs** against `next start` and `npm run worker -- --once`:
+  - the same Idempotency-Key gave 201, then 200, for one order;
+  - one mailbox failed at random, so the order became FAILED;
+  - a customer retry got 403; the admin retry re-provisioned only the failed mailbox, and the order became ACTIVE;
+  - the audit log showed all 6 transitions with the right actors.
+- **Screenshots:** every page was checked in Edge through Playwright after the UI redesign.
+- **Live deployment:** **TODO (owner)**. Claude only saw the Render deploy through screenshots and logs the owner pasted (a missing `SESSION_SECRET`, then a login 500 that went away once the env vars were set). Confirm the final deployed commit and that login works there.
+- **Clean-clone check:** see below.
 
-### Phase 1: Domain
-- The state machine is an explicit table plus `assertTransition` and `canTransition`. `AppError` has 4 subclasses, with `toErrorResponse` as the only mapper.
-- **Problem:** every test suite failed with "Vitest failed to find the current suite".
-  - **Cause:** under Git Bash the working directory was `e:\test` (lowercase drive), while Vitest normalized its root to `E:`. Node loaded two copies of Vitest. Confirmed by comparing runs from both drive-letter cases.
-  - **Fix:** [scripts/vitest.mjs](../scripts/vitest.mjs) upper-cases the drive letter before starting Vitest, and all test scripts go through it.
+## Clean-clone check (final phase)
 
-### Phase 2: Data layer
-- Docker turned out not to be installed: no binary, no WSL. The migration was generated from the schema without a database (`prisma migrate diff --from-empty`) so work could continue.
-- **Two ordering bugs, caught while writing the tests and fixed before the migration was applied anywhere:**
-  - All mailboxes of an order are inserted in one statement, so they share a `created_at`, and sorting by it is undefined. Sorting by address puts `mailbox10` before `mailbox2`. **Fix:** a `position` column.
-  - Audit rows written in the same millisecond have no reliable order when the tiebreaker is a random UUID. **Fix:** a BIGSERIAL id.
-- Integration tests refuse to run unless the database name contains `test`, because they empty all tables between tests.
-
-### Phase 3: Services, providers, auth
-- In zod 4, `z.email().trim()` checks the email format *before* trimming, so `" Admin@Example.com "` was rejected. **Fix:** `z.string().trim().toLowerCase().pipe(z.email())`.
-- Next's type augmentation makes `NODE_ENV` required on `NodeJS.ProcessEnv`, which broke the env-parsing tests. **Fix:** accept `Record<string, string | undefined>` instead.
-
-### Phase 4: Worker
-- `FOR UPDATE SKIP LOCKED` claim, stale-order recovery, and compare-and-set mailbox updates so a late worker can't overwrite recovery.
-- **The AI's own test bug:** one assertion in the two-workers test could never fail. It built a Set of `address#index`, which is unique by construction. **Fix:** each order gets its own domain, so every address is globally unique, and the test asserts the Set of addresses has 20 entries.
-
-### Phase 5: API, UI, and the first real database
-- The owner provided a Neon database. Before anything else, the AI checked that `neondb` was empty, so the migration couldn't collide with existing tables. It used the direct host instead of `-pooler`, because Prisma migrations need session-level locks. It created a separate `neondb_test` database for the integration tests. The URL with its password is only in the gitignored `.env`.
-- **First run of the Phase 2–4 integration tests: 32 of 33 passed.** The failure was the two-workers test: "Unable to start a transaction in the given time".
-  - **Cause:** the round trip to Neon is about 240ms (measured). Two fresh connection pools doing TLS and authentication took longer than Prisma's default 2s limit for starting a transaction.
-  - **Fix:** `createPrismaClient()` sets `transactionOptions: { maxWait: 10s, timeout: 30s }` for the app, the worker and the tests. The integration test timeout went to 120s.
-- **`next build` failed:** the scaffold enabled `cacheComponents`, and reading `cookies()` in the root layout blocked prerendering. **Fix:** the session-dependent header streams inside `<Suspense>`, and `app/loading.tsx` gives each page a Suspense boundary.
-- **`withErrorHandling` swallowed Next.js control-flow signals.** The build log showed a prerender bailout turned into a logged 500. **Fix:** call `unstable_rethrow(err)` before mapping the error.
-- **A fresh clone would fail typecheck,** because `PageProps` and `LayoutProps` only exist after `next typegen`. **Fix:** `npm run typecheck` runs `next typegen` first.
-- **Manual run against the real app** (`next start` plus `npm run worker -- --once`):
-  - A wrong password got 401 in the agreed format. The cookie was httpOnly, and Secure in production mode.
-  - The same Idempotency-Key gave **201, then 200**, for one order.
-  - The worker hit a random failure on one of 3 mailboxes, so the order became FAILED with 2 of 3 ACTIVE.
-  - A customer retry got **403**. The admin retry moved the order to PENDING, and the next worker run provisioned **only the failed mailbox**, making the order ACTIVE. The audit log showed all 6 transitions with the right actors.
-  - Admin filters worked. A customer on `/admin/orders` got the 403 page, and a request without a session redirected to `/login`.
-
-### Phase 6: Docs
-- README, this log and ARCHITECTURE.md, then a check on a fresh clone (results below).
-
-### After launch: Render deployment and sign-up
-- **Hosting:** Render, because Vercel can't run the long-lived worker. The owner asked for a free setup. Render's free tier has no background workers, so `scripts/start-all.mjs` runs the web app and the worker in one free web service.
-  - A local test killed the worker to check that the web app stops with it. The first version **failed**: on Windows, npm and the shell sat between the launcher and the real processes, so the stop signal never reached the web app. The fix starts both processes directly with Node, and the test then passed.
-- **First deploy errors**, all configuration:
-  - A missing `SESSION_SECRET`: the service was created by hand, not from the Blueprint.
-  - A 500 on login, which went away once the environment variables were set.
-  - "Invalid credentials" for an email that wasn't a seeded user.
-- **Sign-up page**, at the owner's request (a new requirement):
-  - `/signup` and `POST /api/auth/signup` create **customer** accounts only.
-  - Passwords need at least 8 characters, and a taken email gets a 400 on the email field.
-  - The user is logged in right after signing up.
-  - 6 new tests, including one confirming that `role: "admin"` in the request body is ignored. 140 tests pass.
-
-## Verification status at the end
-
-- `npm run typecheck`, `npm run lint` and `npm run build` are clean.
-- `npm test`: 140 tests in 11 files pass against the Neon database (unit and integration), as of the sign-up change.
-
-## Clean-clone check
-
-The repo was cloned from GitHub into an empty folder, and the README was followed step by step on Windows 11 with Node 24, using the "your own Postgres" option (Neon):
-
-| Step | Result |
-| --- | --- |
-| `npm ci` | 518 packages; Prisma Client generated by postinstall |
-| `cp .env.example .env`, then set the 2 database URLs and `SESSION_SECRET` | done |
-| `npx prisma migrate deploy` | No pending migrations (already applied) |
-| `npx prisma db seed` | 1 admin + 2 customers, re-run safely |
-| `npm run typecheck` | clean |
-| `npm run lint` | clean |
-| `npm run build` | compiled; 13 of 13 routes generated |
-| `npm test` | 11 files, 134 tests passed |
-
-The Docker option (`docker compose up -d`) could not be checked, because Docker wasn't available on this machine.
+_Filled in after the check; see the next commit._
