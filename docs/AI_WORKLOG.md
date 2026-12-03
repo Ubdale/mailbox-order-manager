@@ -55,7 +55,7 @@ Each phase runs from the last commit of the previous phase to its own last commi
 
 | Phase | Commits | Ended | Duration |
 |---|---|---|---|
-| 0. Scaffold (Next.js, Prisma, Vitest, compose, CLAUDE.md, LF endings) | `9081865` → `8aa305c` | 12-03 18:05 | **TODO**: session start isn't in git |
+| 0. Scaffold (Next.js, Prisma, Vitest, compose, CLAUDE.md, LF endings) | `9081865` → `8aa305c` | 12-03 18:05 | 10 min (session started ~17:55, per the owner) |
 | 1. Domain (state machine, errors, Vitest fix) | `d53f4c9` → `a3eb99f` | 12-03 18:52 | 46 min |
 | 2. Data layer (schema, migration, seed, repositories) | `e446f5c` → `cef4dd3` | 12-03 18:59 | 8 min |
 | 3. Services, providers, auth | `23bc478` → `4364cad` | 12-03 19:05 | 5 min |
@@ -66,9 +66,18 @@ Each phase runs from the last commit of the previous phase to its own last commi
 | Final phase: remove sign-up, spec audit fixes, README, ARCHITECTURE, this log, clean-clone check | `d5e06e2` → this commit | 12-04 00:19 | 35 min |
 
 - **Why Phase 5's four commits share 23:06 and the UI commit is large.** Phase 5 (API routes and UI) was written while there was no database yet, so the integration tests couldn't run. Once Neon was connected and the full suite passed against it for the first time, the work was committed back to back, split into four logical steps (`ab1c7b5` DB timeout fix, `c8900d6` customers-only rule, `7370600` API routes, `7fe4e15` UI). `7fe4e15` touches 21 files (+844 / −113) because it adds every page together: login, the customer order list, the create form, order detail and the admin list, plus the shared components and styles.
-- **Total elapsed from the first commit (12-03 18:05) to this commit (12-04 00:19):** about **6 h 14 min**, including idle time. Phase 0 isn't counted, because its start time is unknown.
-- **TODO (owner):** the session start time, and how much of Phase 5's 3 h 54 min was active work versus waiting (installing Docker, setting up Neon).
-- **TODO (owner):** time spent outside the session: creating the GitHub repo, setting up Render, recording the demo video.
+- **Total elapsed from the session start (12-03 ~17:55) to the end of the final phase (12-04 00:19):** about **6 h 24 min**, including idle time.
+- **Phase 5, active vs waiting:** about **TODO (owner): __ min** of active work. The rest was waiting: installing Docker, setting up Neon, and a break.
+- **Outside the session:** GitHub repo and Render setup took about **TODO (owner): __ min**.
+
+### Time vs the 4-hour cap
+
+Total active time was about **TODO (owner): __ h**, which is over the 4-hour cap because **TODO (owner): reason**.
+
+To stay within 4 hours, the owner would have cut the work that came after the core spec was done:
+- the UI redesign (`5e65068`);
+- the Render deployment (`797e71c`, `22b6f02`), keeping the app local-only;
+- the sign-up detour (`88edac1`), later reverted in `d5e06e2`.
 
 ## What the owner decided
 
@@ -95,7 +104,7 @@ Each phase runs from the last commit of the previous phase to its own last commi
   - a customer retry got 403; the admin retry re-provisioned only the failed mailbox, and the order became ACTIVE;
   - the audit log showed all 6 transitions with the right actors.
 - **Screenshots:** every page was checked in Edge through Playwright after the UI redesign.
-- **Live deployment:** **TODO (owner)**. Claude only saw the Render deploy through screenshots and logs the owner pasted (a missing `SESSION_SECRET`, then a login 500 that went away once the env vars were set). Confirm the final deployed commit and that login works there.
+- **Live deployment:** the owner reports that admin and customer login work on Render. The deployed commit is **TODO (owner): ____**. Claude saw the Render deploy only through screenshots and logs the owner pasted (a missing `SESSION_SECRET`, then a login 500 that went away once the env vars were set).
 - **Clean-clone check:** see below.
 
 ## Clean-clone check (final phase)
