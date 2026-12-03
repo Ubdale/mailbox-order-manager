@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Order } from "@/src/domain/types";
 import { formatDate, shortId } from "./format";
+import { ProviderLabel } from "./ProviderLabel";
 import { RetryButton } from "./RetryButton";
 import { StatusBadge } from "./StatusBadge";
 
@@ -11,39 +12,44 @@ interface Props {
 }
 
 export function OrdersTable({ orders, showRetry = false }: Props) {
-  if (orders.length === 0) {
-    return <p className="muted">No orders found.</p>;
-  }
   return (
-    <table>
-      <thead>
-        <tr>
-          <th>Order</th>
-          <th>Domain</th>
-          <th>Provider</th>
-          <th>Mailboxes</th>
-          <th>Status</th>
-          <th>Created</th>
-          {showRetry && <th />}
-        </tr>
-      </thead>
-      <tbody>
-        {orders.map((order) => (
-          <tr key={order.id}>
-            <td className="mono">
-              <Link href={`/orders/${order.id}`}>{shortId(order.id)}</Link>
-            </td>
-            <td>{order.domain}</td>
-            <td>{order.provider}</td>
-            <td>{order.mailboxCount}</td>
-            <td>
-              <StatusBadge status={order.status} />
-            </td>
-            <td className="muted">{formatDate(order.createdAt)}</td>
-            {showRetry && <td>{order.status === "FAILED" && <RetryButton orderId={order.id} />}</td>}
+    <div className="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Order</th>
+            <th>Domain</th>
+            <th>Provider</th>
+            <th className="num">Mailboxes</th>
+            <th>Status</th>
+            <th>Created</th>
+            {showRetry && <th />}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {orders.map((order) => (
+            <tr key={order.id}>
+              <td>
+                <Link href={`/orders/${order.id}`} className="mono row-link">
+                  #{shortId(order.id)}
+                </Link>
+              </td>
+              <td>{order.domain}</td>
+              <td>
+                <ProviderLabel provider={order.provider} />
+              </td>
+              <td className="num">{order.mailboxCount}</td>
+              <td>
+                <StatusBadge status={order.status} />
+              </td>
+              <td className="muted small">{formatDate(order.createdAt)}</td>
+              {showRetry && (
+                <td className="num">{order.status === "FAILED" && <RetryButton orderId={order.id} size="small" />}</td>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

@@ -36,19 +36,19 @@ export function SignupForm() {
   return (
     <form className="stack" onSubmit={onSubmit}>
       <ErrorAlert error={error} />
-      <label>
-        Email
-        <input name="email" type="email" autoComplete="email" required />
+      <label className="field">
+        <span>Email</span>
+        <input name="email" type="email" autoComplete="email" placeholder="you@company.com" required />
       </label>
-      <label>
-        Password (at least 8 characters)
-        <input name="password" type="password" autoComplete="new-password" minLength={8} required />
+      <label className="field">
+        <span>Password</span>
+        <input name="password" type="password" autoComplete="new-password" minLength={8} placeholder="At least 8 characters" required />
       </label>
-      <label>
-        Confirm password
+      <label className="field">
+        <span>Confirm password</span>
         <input name="confirmPassword" type="password" autoComplete="new-password" minLength={8} required />
       </label>
-      <button type="submit" disabled={busy}>
+      <button type="submit" className="block" disabled={busy}>
         {busy ? "Creating account…" : "Create account"}
       </button>
     </form>

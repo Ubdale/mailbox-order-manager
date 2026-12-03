@@ -10,5 +10,5 @@ export function AutoRefresh({ intervalMs = 3000 }: { intervalMs?: number }) {
     const timer = setInterval(() => router.refresh(), intervalMs);
     return () => clearInterval(timer);
   }, [router, intervalMs]);
-  return <p className="muted">Updating automatically while the order is in progress…</p>;
+  return <span className="live">Live: updating every {Math.round(intervalMs / 1000)}s</span>;
 }

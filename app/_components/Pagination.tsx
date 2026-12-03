@@ -10,13 +10,21 @@ interface Props {
 
 export function Pagination({ page, pageSize, total, hrefFor }: Props) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
+  const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
+  const to = Math.min(page * pageSize, total);
   return (
     <div className="pagination">
-      {page > 1 ? <Link href={hrefFor(page - 1)}>← Previous</Link> : <span className="muted">← Previous</span>}
       <span>
-        Page {Math.min(page, pages)} of {pages} · {total} order{total === 1 ? "" : "s"}
+        {total === 0 ? "No results" : `Showing ${from}–${to} of ${total}`}
       </span>
-      {page < pages ? <Link href={hrefFor(page + 1)}>Next →</Link> : <span className="muted">Next →</span>}
+      <span className="pager">
+        <Link href={hrefFor(page - 1)} className={`button secondary small${page > 1 ? "" : " disabled"}`} aria-disabled={page <= 1}>
+          ← Previous
+        </Link>
+        <Link href={hrefFor(page + 1)} className={`button secondary small${page < pages ? "" : " disabled"}`} aria-disabled={page >= pages}>
+          Next →
+        </Link>
+      </span>
     </div>
   );
 }

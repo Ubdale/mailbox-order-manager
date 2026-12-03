@@ -15,7 +15,7 @@ export function LogoutButton() {
   }
 
   return (
-    <button type="button" className="secondary" onClick={logout} disabled={busy}>
+    <button type="button" className="secondary small" onClick={logout} disabled={busy}>
       Log out
     </button>
   );

@@ -3,8 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { readApiError } from "./apiClient";
+import { RetryIcon } from "./icons";
 
-export function RetryButton({ orderId }: { orderId: string }) {
+export function RetryButton({ orderId, size = "normal" }: { orderId: string; size?: "normal" | "small" }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -22,7 +23,8 @@ export function RetryButton({ orderId }: { orderId: string }) {
 
   return (
     <span>
-      <button type="button" onClick={retry} disabled={busy}>
+      <button type="button" className={size === "small" ? "small" : undefined} onClick={retry} disabled={busy}>
+        <RetryIcon />
         {busy ? "Retrying…" : "Retry"}
       </button>
       {error && <span className="error-text"> {error}</span>}

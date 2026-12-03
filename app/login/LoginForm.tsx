@@ -31,15 +31,15 @@ export function LoginForm() {
   return (
     <form className="stack" onSubmit={onSubmit}>
       <ErrorAlert error={error} />
-      <label>
-        Email
-        <input name="email" type="email" autoComplete="username" required />
+      <label className="field">
+        <span>Email</span>
+        <input name="email" type="email" autoComplete="username" placeholder="you@company.com" required />
       </label>
-      <label>
-        Password
-        <input name="password" type="password" autoComplete="current-password" required />
+      <label className="field">
+        <span>Password</span>
+        <input name="password" type="password" autoComplete="current-password" placeholder="••••••••" required />
       </label>
-      <button type="submit" disabled={busy}>
+      <button type="submit" className="block" disabled={busy}>
         {busy ? "Logging in…" : "Log in"}
       </button>
     </form>
