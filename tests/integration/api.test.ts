@@ -48,6 +48,19 @@ beforeEach(() => {
   session.started = [];
 });
 
+describe("unknown /api paths", () => {
+  it("return a JSON 404 in the standard error format", async () => {
+    const { GET: unknownGet } = await import("@/app/api/[...path]/route");
+
+    const res = await unknownGet(new Request(`${BASE}/api/nope`), undefined);
+
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({
+      error: { code: "NOT_FOUND", message: "No API route for GET /api/nope" },
+    });
+  });
+});
+
 describe("POST /api/auth/login", () => {
   it("starts a session for valid credentials", async () => {
     const user = await createUser("customer", "pw-123");
