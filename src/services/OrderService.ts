@@ -23,6 +23,11 @@ export interface CreateOrderResult {
   readonly created: boolean;
 }
 
+/** An order in the admin list, with whether this user may retry it (decided by the state machine). */
+export interface OrderListItem extends Order {
+  readonly canRetry: boolean;
+}
+
 export interface OrderDetail {
   readonly order: Order;
   readonly mailboxes: readonly Mailbox[];
@@ -87,11 +92,16 @@ export class OrderService {
   }
 
   /** The admin view of every customer's orders, filterable by status and provider. */
-  async listAllOrders(user: User, query: ListOrdersQuery): Promise<Page<Order>> {
+  async listAllOrders(user: User, query: ListOrdersQuery): Promise<Page<OrderListItem>> {
     if (user.role !== "admin") {
       throw new ForbiddenError("Only admins can view all orders");
     }
-    return this.list(user, query);
+    const page = await this.list(user, query);
+    const actor = toActor(user);
+    return {
+      ...page,
+      items: page.items.map((order) => ({ ...order, canRetry: canTransition(order.status, "PENDING", actor) })),
+    };
   }
 
   /** Customers only see their own orders; others look like they don't exist. */

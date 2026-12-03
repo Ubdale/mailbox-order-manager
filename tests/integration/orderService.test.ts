@@ -194,6 +194,19 @@ describe("OrderService.retry", () => {
     });
   });
 
+  it("admin list marks only FAILED orders as retryable", async () => {
+    const [customer, admin] = await Promise.all([createUser(), createUser("admin")]);
+    const failedId = await createFailedOrder(customer);
+    const { order: pending } = await service().create(customer, input, "pending-order");
+
+    const { items } = await service().listAllOrders(admin, { page: 1, pageSize: 20 });
+
+    expect(Object.fromEntries(items.map((o) => [o.id, o.canRetry]))).toEqual({
+      [failedId]: true,
+      [pending.id]: false,
+    });
+  });
+
   it("canRetry is true only for admins on FAILED orders", async () => {
     const [customer, admin] = await Promise.all([createUser(), createUser("admin")]);
     const orderId = await createFailedOrder(customer);

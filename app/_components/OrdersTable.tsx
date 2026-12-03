@@ -6,8 +6,9 @@ import { RetryButton } from "./RetryButton";
 import { StatusBadge } from "./StatusBadge";
 
 interface Props {
-  orders: readonly Order[];
-  /** Admin view: show a retry button on FAILED orders. */
+  /** canRetry comes from the service (admin list); when absent no retry button is shown. */
+  orders: readonly (Order & { readonly canRetry?: boolean })[];
+  /** Admin view: adds the retry column. */
   showRetry?: boolean;
 }
 
@@ -44,7 +45,7 @@ export function OrdersTable({ orders, showRetry = false }: Props) {
               </td>
               <td className="muted small">{formatDate(order.createdAt)}</td>
               {showRetry && (
-                <td className="num">{order.status === "FAILED" && <RetryButton orderId={order.id} size="small" />}</td>
+                <td className="num">{order.canRetry && <RetryButton orderId={order.id} size="small" />}</td>
               )}
             </tr>
           ))}
