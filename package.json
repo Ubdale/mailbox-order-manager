@@ -14,7 +14,8 @@
     "db:seed": "prisma db seed",
     "postinstall": "prisma generate",
     "test:unit": "node scripts/vitest.mjs run --project unit",
-    "test:integration": "node scripts/vitest.mjs run --project integration"
+    "test:integration": "node scripts/vitest.mjs run --project integration",
+    "worker": "tsx src/worker/index.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
