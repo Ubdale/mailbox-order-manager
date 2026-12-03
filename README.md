@@ -1,61 +1,77 @@
 # Mailbox Order Manager
 
-Customers order business mailboxes (Google Workspace or Microsoft 365) for a domain. A background worker provisions the mailboxes through a provider. Admins see every order and can retry failed ones.
+- **Demo video:** _TODO: add link_
+- **Live app:** https://mailbox-order-manager.onrender.com. It runs on Render's free tier, so the first request after it has been idle can take **about 30 seconds** while the service wakes up.
 
+Customers order business mailboxes (Google Workspace or Microsoft 365) for their domain. A background worker provisions the mailboxes through a provider, and admins see every order and can retry failed ones.
+
+- **Providers:** they are **mocks**. They add a delay to each call and fail at random. No real accounts are created.
 - **Stack:** Next.js 16 (App Router), strict TypeScript, PostgreSQL and Prisma 7, zod, iron-session and Vitest.
-- **Providers:** the Google and Microsoft providers are **mocks**. They add a delay to each call and fail at random. No real accounts are created.
-
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it works and why, and [docs/AI_WORKLOG.md](docs/AI_WORKLOG.md) for how it was built.
+- **More docs:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (design patterns and trade-offs) and [docs/AI_WORKLOG.md](docs/AI_WORKLOG.md) (how it was built).
 
 ## Prerequisites
 
-- **Node.js 22.13 or newer.** It was developed on Node 24.
-- **PostgreSQL 14 or newer**, one of:
-  - **Docker** (simplest): `docker compose up -d` starts Postgres 17 and creates both databases.
-  - **A hosted or local Postgres** (Neon, Supabase, a native install and so on). You need two databases: one for the app and one for the integration tests.
+- **Node.js 22.13 or newer** (developed on Node 24) and npm
+- **Docker** with Docker Compose, for PostgreSQL
+- **Git**
 
-## Setup
+## Setup (about 5 minutes)
 
 ```bash
+# 1. Get the code and install dependencies (also generates the Prisma client)
 git clone https://github.com/Ubdale/mailbox-order-manager.git
 cd mailbox-order-manager
-npm ci                      # also runs `prisma generate`
-cp .env.example .env        # then edit .env (see below)
+npm ci
+
+# 2. Start PostgreSQL 17 on localhost:5432.
+#    This creates two databases: "mailbox" (app) and "mailbox_test" (integration tests).
+docker compose up -d
+
+# 3. Create .env from the template
+cp .env.example .env
 ```
 
-Set `SESSION_SECRET` in `.env` to a random value of at least 32 characters:
+Then set `SESSION_SECRET` in `.env` to a random string of at least 32 characters:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-### Database option A: Docker
+The database URLs in `.env.example` already match `docker compose`.
 
 ```bash
-docker compose up -d        # Postgres on localhost:5432, databases "mailbox" and "mailbox_test"
+# 4. Create the tables and the seeded users
+npx prisma migrate deploy
+npx prisma db seed
 ```
 
-The default `DATABASE_URL` and `TEST_DATABASE_URL` in `.env.example` already point at these databases.
+### Environment variables (`.env`)
 
-### Database option B: Your own Postgres
+| Variable                     | Default    | Purpose                                                                     |
+| ---------------------------- | ---------- | --------------------------------------------------------------------------- |
+| `DATABASE_URL`               | (required) | App and worker database                                                     |
+| `TEST_DATABASE_URL`          | (required) | Integration-test database. Its name must contain `test`, because it's emptied on every run |
+| `SESSION_SECRET`             | (required) | Session cookie encryption key, 32 or more characters                        |
+| `PROVIDER_FAILURE_RATE`      | `0.2`      | Chance (0–1) that one mock provider call fails                              |
+| `PROVIDER_DELAY_MS`          | `2000`     | Simulated latency per mock provider call                                    |
+| `WORKER_POLL_INTERVAL_MS`    | `3000`     | How often the worker checks for PENDING orders                              |
+| `WORKER_MAILBOX_CONCURRENCY` | `5`        | Maximum provider calls in flight for one order                              |
+| `WORKER_STALE_AFTER_MS`      | `300000`   | An order stuck in PROVISIONING this long (after a worker crash) is marked FAILED |
 
-1. Put your connection string in `DATABASE_URL`.
-2. Create a second, empty database for the tests. Its name **must contain `test`**; the test setup refuses to empty any other database.
+## Run
 
-   ```sql
-   CREATE DATABASE mailbox_test;
-   ```
-
-3. Put its URL in `TEST_DATABASE_URL`.
-
-> **Neon or other poolers:** use the **direct** host, without `-pooler`, for both URLs. Prisma migrations use session-level locks, which don't work through a transaction pooler.
-
-### Migrate and seed
+Run these in two terminals:
 
 ```bash
-npx prisma migrate deploy   # apply migrations
-npx prisma db seed          # 1 admin + 2 customers (safe to re-run)
+npm run dev       # the app on http://localhost:3000
+npm run worker    # the background worker; it polls every 3s (Ctrl+C to stop)
 ```
+
+`npm run worker -- --once` processes everything that is PENDING, then exits.
+
+### Seeded logins
+
+These are for development only.
 
 | Role     | Email               | Password      |
 | -------- | ------------------- | ------------- |
@@ -63,94 +79,71 @@ npx prisma db seed          # 1 admin + 2 customers (safe to re-run)
 | customer | `alice@example.com` | `customer123` |
 | customer | `bob@example.com`   | `customer123` |
 
-These are development credentials only.
-
-## Run
-
-Use two terminals:
-
-```bash
-npm run dev                 # app on http://localhost:3000
-npm run worker              # background worker, polls every 3s (Ctrl+C to stop)
-```
-
-`npm run worker -- --once` processes everything PENDING, then exits. It's handy for demos and scripts.
+There is no sign-up; users come from the seed.
 
 ### Two-minute demo
 
-1. Log in as **alice@example.com** and go to **New order**. Enter `acme.com`, Google and 5 mailboxes.
-2. The order detail page shows the order as PENDING. With the worker running, it moves to PROVISIONING and then to ACTIVE or FAILED. The page refreshes itself while the order is in progress.
-3. Each mailbox has its own status. If any mailbox fails (about 20% of calls by default), the whole order becomes FAILED, and the failed mailboxes show the error.
-4. Log out, log in as **admin@example.com** and open **All orders**. Filter by status `FAILED` and click **Retry**. Only the failed mailboxes are provisioned again.
-5. The **Audit log** on the order page lists every status change, with who made it and when.
+1. Log in as **alice@example.com** and click **New order**. Enter `acme.com`, Google Workspace and 5 mailboxes.
+2. The order page shows PENDING, then PROVISIONING, then ACTIVE or FAILED, and it refreshes itself while the worker runs.
+3. Each mailbox has its own status. If any mailbox fails (about 20% of calls do), the order is FAILED, and the failed mailboxes show their error.
+4. Log in as **admin@example.com** and open **All orders**. Filter by status `FAILED` and click **Retry**. Only the failed mailboxes are provisioned again.
+5. The **Activity** section on the order page is the audit log. It shows every status change, who made it and when.
 
-To force an outcome, start the worker with `PROVIDER_FAILURE_RATE=1` (everything fails) or `PROVIDER_FAILURE_RATE=0` (everything succeeds).
+To force an outcome, start the worker with `PROVIDER_FAILURE_RATE=0` (everything succeeds) or `PROVIDER_FAILURE_RATE=1` (everything fails).
 
-## Environment variables
-
-| Variable                     | Default    | Purpose                                                                  |
-| ---------------------------- | ---------- | ------------------------------------------------------------------------ |
-| `DATABASE_URL`               | (required) | App and worker database                                                  |
-| `TEST_DATABASE_URL`          | (required) | Integration-test database (name must contain `test`; emptied on each run) |
-| `SESSION_SECRET`             | (required) | Session cookie encryption key, 32 or more characters                     |
-| `PROVIDER_FAILURE_RATE`      | `0.2`      | Chance (0–1) that one mock provider call fails                           |
-| `PROVIDER_DELAY_MS`          | `2000`     | Simulated latency per mock provider call                                 |
-| `WORKER_POLL_INTERVAL_MS`    | `3000`     | How often the worker looks for PENDING orders                            |
-| `WORKER_MAILBOX_CONCURRENCY` | `5`        | Maximum provider calls in flight for one order                           |
-| `WORKER_STALE_AFTER_MS`      | `300000`   | An order stuck in PROVISIONING this long (crashed worker) is marked FAILED |
-
-## Tests and checks
+## Tests
 
 ```bash
-npm run typecheck           # prisma generate + next typegen + tsc
-npm test                    # unit + integration (integration needs TEST_DATABASE_URL)
-npm run test:unit           # no database needed
+npm run typecheck          # prisma generate + next typegen + tsc
+npm test                   # unit + integration (needs the mailbox_test database)
+npm run test:unit          # no database needed
 npm run test:integration
 npm run lint
-npm run build
 ```
 
-What the integration tests cover:
-- Idempotent creation when 10 requests race with the same key.
-- Two workers running at once, each with its own connection pool, never process the same order.
-- A status change rolls back if its audit write fails.
-- Retry provisions only the failed mailboxes.
-- Orders abandoned by a crashed worker are recovered.
-- Authorization rules and the API's status codes and error format.
+The integration tests run against a real Postgres. They cover:
+- order creation that can be safely repeated, including 10 requests racing with the same key;
+- two workers running at once never processing the same order;
+- a status change rolling back when its audit write fails;
+- retry provisioning only the failed mailboxes;
+- recovery of orders abandoned by a crashed worker;
+- authorization, and the API's status codes and error format.
 
 ## API
 
-All responses are JSON. Errors always look like `{ "error": { "code", "message", "details?" } }`. The session is an httpOnly cookie set by `/api/auth/login`.
+All responses are JSON. Errors always look like `{ "error": { "code", "message", "details?" } }`. The session is an httpOnly cookie set by `POST /api/auth/login`.
 
-| Method | Path                      | Who      | Notes                                                                                       |
-| ------ | ------------------------- | -------- | ------------------------------------------------------------------------------------------- |
-| POST   | `/api/auth/login`         | anyone   | `{ email, password }`                                                                       |
-| POST   | `/api/auth/logout`        | anyone   | 204                                                                                         |
-| GET    | `/api/auth/me`            | user     | current user                                                                                |
-| GET    | `/api/orders`             | user     | customers get their own orders; admins get all. `?status=&provider=&page=&pageSize=`        |
-| POST   | `/api/orders`             | customer | `Idempotency-Key` header is required. `{ domain, provider, mailboxCount }`. Returns 201 for a new order, 200 for a repeated key |
-| GET    | `/api/orders/:id`         | user     | order, mailboxes, audit log, `canRetry`                                                     |
-| POST   | `/api/orders/:id/retry`   | admin    | FAILED → PENDING                                                                            |
+| Method | Path                    | Who      | Notes                                                                                                |
+| ------ | ----------------------- | -------- | ---------------------------------------------------------------------------------------------------- |
+| POST   | `/api/auth/login`       | anyone   | `{ email, password }`                                                                                |
+| POST   | `/api/auth/logout`      | anyone   | 204                                                                                                  |
+| GET    | `/api/auth/me`          | user     | current user                                                                                         |
+| GET    | `/api/orders`           | user     | customers get their own orders; admins get all. `?status=&provider=&page=&pageSize=`                 |
+| POST   | `/api/orders`           | customer | `Idempotency-Key` header is required. `{ domain, provider, mailboxCount }`. Returns 201 for a new order, 200 for a repeated key |
+| GET    | `/api/orders/:id`       | user     | order, mailboxes, audit log, summary, `canRetry`                                                     |
+| POST   | `/api/orders/:id/retry` | admin    | FAILED → PENDING; only the failed mailboxes are provisioned again                                    |
 
 Status codes: 400 validation error, 401 not logged in or wrong credentials, 403 not allowed, 404 not found (another customer's order is also 404), 409 invalid status transition.
 
-## Deploy to Render (free)
+## Known limitations
 
-[render.yaml](render.yaml) is a Render Blueprint for **one free web service** that runs both the web app and the worker. Render's free tier has no background workers, so [scripts/start-all.mjs](scripts/start-all.mjs) starts both processes in one container. If either one exits, both stop and Render restarts the service. (Vercel isn't an option for the worker, because it doesn't run long-lived processes.)
+- **Mock providers:** nothing creates real mailboxes, and there's no secure way to store provider credentials yet.
+- **No sign-up, password reset or user management.** Users come from the seed. There's no rate limiting on login.
+- **Page status codes:** page-level redirects (to `/login`) and the admin-only 403 page come back as HTTP 200, followed by a client-side redirect or error page, because those pages stream their content. API routes return the correct status codes.
+- **Worker:** it polls every 3s instead of being notified, and it handles one order at a time. To go faster, run more workers. If a worker crashes, its order stays PROVISIONING for up to `WORKER_STALE_AFTER_MS` (5 min) before it's marked FAILED for retry.
+- **Free hosting:** the live demo runs the web app and the worker in one free Render service (see below). It sleeps after about 15 minutes idle, and so does the worker, so pending orders wait until someone opens the site.
 
-1. In Render, go to **New → Blueprint** and pick this repository.
-2. When asked, enter `DATABASE_URL`. Use the **direct** connection string (for Neon, the host without `-pooler`). `SESSION_SECRET` is generated for you.
-3. Deploy. Migrations run on every start (when already up to date, this does nothing). Seed once from your machine, pointing at the same database: `npx prisma db seed`.
+## Deploy (Render, free)
 
-The region is `ohio`, to sit next to a Neon `us-east-2` database.
+[render.yaml](render.yaml) is a Render Blueprint for one free web service that runs both the web app and the worker, using [scripts/start-all.mjs](scripts/start-all.mjs).
 
-**Free-tier trade-off:** the service sleeps after about 15 minutes without visitors, and the worker sleeps with it. Orders created before it went to sleep are provisioned once someone opens the site again (the first load takes about a minute). If an order was cut off mid-provisioning, it is marked FAILED after `WORKER_STALE_AFTER_MS` and can be retried.
-
-To keep the worker always on, use a paid plan: `plan: starter`, a separate `type: worker` service running `npm run worker`, and `preDeployCommand: npx prisma migrate deploy`.
+1. In Render, go to **New → Blueprint** and pick this repo.
+2. Enter `DATABASE_URL`. For Neon, use the direct host without `-pooler`, because Prisma migrations need session-level locks. `SESSION_SECRET` is generated for you.
+3. Deploy. Migrations run on every start. Seed once with `npx prisma db seed` against the same database.
 
 ## Troubleshooting
 
-- **Every test fails with "Vitest failed to find the current suite" on Windows.** Run tests through `npm test`, not `npx vitest`. The npm scripts start Vitest through [scripts/vitest.mjs](scripts/vitest.mjs), which fixes a lowercase drive letter (`e:\...`) that otherwise makes Node load Vitest twice.
-- **Integration tests are slow or time out against a hosted database.** Each test makes many round trips. From far away (about 250ms per query), the full suite takes a few minutes. Transactions get 10s to start and 30s to run, and each integration test may take up to 120s.
-- **`DATABASE_URL is not set` or `SESSION_SECRET must be set...`:** check `.env`.
-- **The worker logs `tick failed` with a connection error:** the database is unreachable. The worker keeps retrying on every poll.
+- **Every test fails with "Vitest failed to find the current suite" on Windows.** Run tests through `npm test`, not `npx vitest`. The scripts start Vitest through [scripts/vitest.mjs](scripts/vitest.mjs), which fixes a lowercase drive letter (`e:\...`) that otherwise makes Node load Vitest twice.
+- **Port 5432 is already in use.** Another Postgres is running. Stop it, or change the host port in `docker-compose.yml` and in both URLs in `.env`.
+- **Integration tests are slow against a hosted database.** Each test makes many round trips, so from far away (about 250ms per query) the suite takes a few minutes. Against local Docker it takes seconds.
+- **The worker logs `tick failed` with a connection error.** The database is unreachable. The worker keeps retrying on every poll.
