@@ -134,15 +134,19 @@ All responses are JSON. Errors always look like `{ "error": { "code", "message",
 
 Status codes: 400 validation error, 401 not logged in or wrong credentials, 403 not allowed, 404 not found (another customer's order is also 404), 409 invalid status transition.
 
-## Deploy to Render
+## Deploy to Render (free)
 
-[render.yaml](render.yaml) is a Render Blueprint that creates two services: the **web app** and the **background worker**. Vercel can't host the worker, because it doesn't run long-lived processes.
+[render.yaml](render.yaml) is a Render Blueprint for **one free web service** that runs both the web app and the worker. Render's free tier has no background workers, so [scripts/start-all.mjs](scripts/start-all.mjs) starts both processes in one container. If either one exits, both stop and Render restarts the service. (Vercel isn't an option for the worker, because it doesn't run long-lived processes.)
 
 1. In Render, go to **New → Blueprint** and pick this repository.
-2. When asked, enter `DATABASE_URL` for both services. Use the **direct** connection string (for Neon, the host without `-pooler`). `SESSION_SECRET` is generated for you.
-3. Deploy. Migrations run before each web deploy (`preDeployCommand`). Seed once from your machine, pointing at the same database: `npx prisma db seed`.
+2. When asked, enter `DATABASE_URL`. Use the **direct** connection string (for Neon, the host without `-pooler`). `SESSION_SECRET` is generated for you.
+3. Deploy. Migrations run on every start (when already up to date, this does nothing). Seed once from your machine, pointing at the same database: `npx prisma db seed`.
 
-Both services use the paid `starter` plan, because background workers have no free plan. The region is `ohio`, to sit next to a Neon `us-east-2` database. Change either in `render.yaml` if needed.
+The region is `ohio`, to sit next to a Neon `us-east-2` database.
+
+**Free-tier trade-off:** the service sleeps after about 15 minutes without visitors, and the worker sleeps with it. Orders created before it went to sleep are provisioned once someone opens the site again (the first load takes about a minute). If an order was cut off mid-provisioning, it is marked FAILED after `WORKER_STALE_AFTER_MS` and can be retried.
+
+To keep the worker always on, use a paid plan: `plan: starter`, a separate `type: worker` service running `npm run worker`, and `preDeployCommand: npx prisma migrate deploy`.
 
 ## Troubleshooting
 
