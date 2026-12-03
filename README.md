@@ -63,7 +63,7 @@ npx prisma db seed          # 1 admin + 2 customers (safe to re-run)
 | customer | `alice@example.com` | `customer123` |
 | customer | `bob@example.com`   | `customer123` |
 
-These are development credentials only.
+These are development credentials only. Anyone can also create their own **customer** account on `/signup`. Admin accounts come only from the seed.
 
 ## Run
 
@@ -124,6 +124,7 @@ All responses are JSON. Errors always look like `{ "error": { "code", "message",
 
 | Method | Path                      | Who      | Notes                                                                                       |
 | ------ | ------------------------- | -------- | ------------------------------------------------------------------------------------------- |
+| POST   | `/api/auth/signup`        | anyone   | `{ email, password }` (8+ characters). Creates a **customer** and logs in. 201, or 400 if the email is taken |
 | POST   | `/api/auth/login`         | anyone   | `{ email, password }`                                                                       |
 | POST   | `/api/auth/logout`        | anyone   | 204                                                                                         |
 | GET    | `/api/auth/me`            | user     | current user                                                                                |

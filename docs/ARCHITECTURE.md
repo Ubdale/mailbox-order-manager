@@ -147,5 +147,5 @@ The services throw `ValidationError` (400), `UnauthorizedError` (401), `Forbidde
 
 - The providers are mocks. Nothing creates real mailboxes, and there's no secure way to store provider credentials yet.
 - Page-level redirects (to `/login`) and the admin-only "403" page come back as **HTTP 200** with a client-side redirect or error page, because those pages stream their content. API routes return the correct status codes.
-- There's no rate limiting on login and no password reset or user management; the users come from the seed.
+- Self-service sign-up creates **customers** only, and any `role` in the request body is ignored. Admins come from the seed. There's no email verification, password reset or user management, and no rate limiting on login or sign-up.
 - A crashed worker's order stays PROVISIONING for up to `WORKER_STALE_AFTER_MS`, plus one poll interval, before recovery fails it.

@@ -80,10 +80,23 @@ This project was built on 2026-12-03 by Claude Code (Claude Opus 5.5), working w
 ### Phase 6: Docs
 - README, this log and ARCHITECTURE.md, then a check on a fresh clone (results below).
 
+### After launch: Render deployment and sign-up
+- **Hosting:** Render, because Vercel can't run the long-lived worker. The owner asked for a free setup. Render's free tier has no background workers, so `scripts/start-all.mjs` runs the web app and the worker in one free web service.
+  - A local test killed the worker to check that the web app stops with it. The first version **failed**: on Windows, npm and the shell sat between the launcher and the real processes, so the stop signal never reached the web app. The fix starts both processes directly with Node, and the test then passed.
+- **First deploy errors**, all configuration:
+  - A missing `SESSION_SECRET`: the service was created by hand, not from the Blueprint.
+  - A 500 on login, which went away once the environment variables were set.
+  - "Invalid credentials" for an email that wasn't a seeded user.
+- **Sign-up page**, at the owner's request (a new requirement):
+  - `/signup` and `POST /api/auth/signup` create **customer** accounts only.
+  - Passwords need at least 8 characters, and a taken email gets a 400 on the email field.
+  - The user is logged in right after signing up.
+  - 6 new tests, including one confirming that `role: "admin"` in the request body is ignored. 140 tests pass.
+
 ## Verification status at the end
 
 - `npm run typecheck`, `npm run lint` and `npm run build` are clean.
-- `npm test`: 134 tests in 11 files pass against the Neon database (unit and integration).
+- `npm test`: 140 tests in 11 files pass against the Neon database (unit and integration), as of the sign-up change.
 
 ## Clean-clone check
 
