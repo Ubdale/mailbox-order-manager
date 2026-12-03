@@ -23,7 +23,8 @@ export default defineConfig({
           setupFiles: ["tests/integration/setup.ts"],
           // All files share one test database and truncate it between tests.
           fileParallelism: false,
-          testTimeout: 20_000,
+          // Generous: a hosted database can be ~250ms per round trip from a dev machine.
+          testTimeout: 120_000,
           hookTimeout: 60_000,
         },
       },

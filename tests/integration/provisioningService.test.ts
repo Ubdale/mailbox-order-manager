@@ -1,8 +1,7 @@
-import { PrismaPg } from "@prisma/adapter-pg";
 import { afterEach, describe, expect, it } from "vitest";
-import { getPrisma } from "@/src/db/prisma";
+import { createPrismaClient, getPrisma } from "@/src/db/prisma";
 import { SYSTEM_ACTOR, type Provider, type User } from "@/src/domain/types";
-import { PrismaClient } from "@/src/generated/prisma/client";
+import type { PrismaClient } from "@/src/generated/prisma/client";
 import type { MailboxProvider, ProvisionResult } from "@/src/providers/MailboxProvider";
 import type { MailboxProviderFactory } from "@/src/providers/providerFactory";
 import { auditLogRepository } from "@/src/repositories/auditLogRepository";
@@ -160,8 +159,7 @@ describe("ProvisioningService", () => {
     for (let i = 0; i < 10; i++) orderIds.push(await createOrder(customer, `k${i}`, 2, `o${i}.test`));
 
     // Separate clients = separate connection pools, like two worker processes.
-    const url = process.env.DATABASE_URL;
-    const clients = [1, 2].map(() => new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) }));
+    const clients = [createPrismaClient(), createPrismaClient()];
     extraClients.push(...clients);
     const providers = [new FakeProvider("google", { delayMs: 10 }), new FakeProvider("google", { delayMs: 10 })];
 
