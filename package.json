@@ -12,7 +12,9 @@
     "test:watch": "node scripts/vitest.mjs",
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "test:unit": "node scripts/vitest.mjs run --project unit",
+    "test:integration": "node scripts/vitest.mjs run --project integration"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
