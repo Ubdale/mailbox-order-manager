@@ -1,5 +1,3 @@
-// Models are added in Phase 2.
-
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
@@ -7,4 +5,100 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+enum Role {
+  customer
+  admin
+}
+
+enum Provider {
+  google
+  microsoft
+}
+
+enum OrderStatus {
+  PENDING
+  PROVISIONING
+  ACTIVE
+  FAILED
+}
+
+enum MailboxStatus {
+  PENDING
+  PROVISIONING
+  ACTIVE
+  FAILED
+}
+
+enum ActorType {
+  user
+  system
+}
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  email        String     @unique
+  passwordHash String     @map("password_hash")
+  role         Role       @default(customer)
+  createdAt    DateTime   @default(now()) @map("created_at")
+  orders       Order[]
+  auditLogs    AuditLog[]
+
+  @@map("users")
+}
+
+model Order {
+  id             String      @id @default(uuid()) @db.Uuid
+  userId         String      @map("user_id") @db.Uuid
+  domain         String
+  provider       Provider
+  mailboxCount   Int         @map("mailbox_count")
+  status         OrderStatus @default(PENDING)
+  idempotencyKey String      @map("idempotency_key")
+  createdAt      DateTime    @default(now()) @map("created_at")
+  updatedAt      DateTime    @updatedAt @map("updated_at")
+  user           User        @relation(fields: [userId], references: [id])
+  mailboxes      Mailbox[]
+  auditLogs      AuditLog[]
+
+  // Idempotent creation: a repeated Idempotency-Key from the same user is rejected by the DB.
+  @@unique([userId, idempotencyKey])
+  // Worker claim (oldest PENDING first) and admin status filter.
+  @@index([status, createdAt])
+  // Customer "my orders" list.
+  @@index([userId, createdAt])
+  @@map("orders")
+}
+
+model Mailbox {
+  id        String        @id @default(uuid()) @db.Uuid
+  orderId   String        @map("order_id") @db.Uuid
+  position  Int // 1..N, display order
+  address   String
+  status    MailboxStatus @default(PENDING)
+  lastError String?       @map("last_error")
+  createdAt DateTime      @default(now()) @map("created_at")
+  updatedAt DateTime      @updatedAt @map("updated_at")
+  order     Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([orderId, address])
+  @@unique([orderId, position])
+  @@map("mailboxes")
+}
+
+model AuditLog {
+  // Auto-increment so entries written in the same millisecond keep insertion order.
+  id          BigInt       @id @default(autoincrement())
+  orderId     String       @map("order_id") @db.Uuid
+  actorType   ActorType    @map("actor_type")
+  actorUserId String?      @map("actor_user_id") @db.Uuid
+  fromStatus  OrderStatus? @map("from_status") // null for order creation
+  toStatus    OrderStatus  @map("to_status")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  order       Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  actorUser   User?        @relation(fields: [actorUserId], references: [id])
+
+  @@index([orderId, createdAt])
+  @@map("audit_logs")
 }
