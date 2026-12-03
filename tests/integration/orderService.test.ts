@@ -207,6 +207,20 @@ describe("OrderService.retry", () => {
     });
   });
 
+  it("getDetail summarizes mailbox statuses and whether the order is still in progress", async () => {
+    const customer = await createUser();
+    const orderId = await createFailedOrder(customer);
+    const { order: fresh } = await service().create(customer, input, "fresh");
+
+    const failed = await service().getDetail(customer, orderId);
+    const pending = await service().getDetail(customer, fresh.id);
+
+    expect(failed.summary).toEqual({ total: 3, active: 1, failed: 2, provisioning: 0, pending: 0 });
+    expect(failed.inProgress).toBe(false);
+    expect(pending.summary).toEqual({ total: 3, active: 0, failed: 0, provisioning: 0, pending: 3 });
+    expect(pending.inProgress).toBe(true);
+  });
+
   it("canRetry is true only for admins on FAILED orders", async () => {
     const [customer, admin] = await Promise.all([createUser(), createUser("admin")]);
     const orderId = await createFailedOrder(customer);

@@ -43,14 +43,8 @@ export default async function OrderDetailPage({ params }: PageProps<"/orders/[id
     if (err instanceof NotFoundError) notFound();
     throw err;
   }
-  const { order, mailboxes, auditLog, canRetry } = detail;
-  const inProgress = order.status === "PENDING" || order.status === "PROVISIONING";
-  const counts = {
-    active: mailboxes.filter((m) => m.status === "ACTIVE").length,
-    failed: mailboxes.filter((m) => m.status === "FAILED").length,
-    busy: mailboxes.filter((m) => m.status === "PROVISIONING").length,
-  };
-  const pct = (n: number) => `${(n / Math.max(1, mailboxes.length)) * 100}%`;
+  const { order, mailboxes, auditLog, summary, inProgress, canRetry } = detail;
+  const pct = (n: number) => `${(n / Math.max(1, summary.total)) * 100}%`;
   const backHref = user.role === "admin" ? "/admin/orders" : "/orders";
 
   return (
@@ -72,19 +66,19 @@ export default async function OrderDetailPage({ params }: PageProps<"/orders/[id
           </div>
 
           <div className="progress">
-            <div className="progress-bar" role="img" aria-label={`${counts.active} of ${mailboxes.length} mailboxes active`}>
-              <span className="ok" style={{ width: pct(counts.active) }} />
-              <span className="bad" style={{ width: pct(counts.failed) }} />
-              <span className="busy" style={{ width: pct(counts.busy) }} />
+            <div className="progress-bar" role="img" aria-label={`${summary.active} of ${summary.total} mailboxes active`}>
+              <span className="ok" style={{ width: pct(summary.active) }} />
+              <span className="bad" style={{ width: pct(summary.failed) }} />
+              <span className="busy" style={{ width: pct(summary.provisioning) }} />
             </div>
             <div className="progress-legend">
               <span>
-                {counts.active} of {mailboxes.length} mailboxes active
+                {summary.active} of {summary.total} mailboxes active
               </span>
               <span>
-                {counts.failed > 0 && `${counts.failed} failed`}
-                {counts.failed > 0 && counts.busy > 0 && " · "}
-                {counts.busy > 0 && `${counts.busy} in progress`}
+                {summary.failed > 0 && `${summary.failed} failed`}
+                {summary.failed > 0 && summary.provisioning > 0 && " · "}
+                {summary.provisioning > 0 && `${summary.provisioning} in progress`}
               </span>
             </div>
           </div>

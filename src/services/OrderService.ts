@@ -28,11 +28,33 @@ export interface OrderListItem extends Order {
   readonly canRetry: boolean;
 }
 
+export interface MailboxSummary {
+  readonly total: number;
+  readonly active: number;
+  readonly failed: number;
+  readonly provisioning: number;
+  readonly pending: number;
+}
+
 export interface OrderDetail {
   readonly order: Order;
   readonly mailboxes: readonly Mailbox[];
   readonly auditLog: readonly AuditLogEntry[];
+  readonly summary: MailboxSummary;
+  /** PENDING or PROVISIONING: the worker has not finished with it yet. */
+  readonly inProgress: boolean;
   readonly canRetry: boolean;
+}
+
+function summarize(mailboxes: readonly Mailbox[]): MailboxSummary {
+  const count = (status: Mailbox["status"]) => mailboxes.filter((m) => m.status === status).length;
+  return {
+    total: mailboxes.length,
+    active: count("ACTIVE"),
+    failed: count("FAILED"),
+    provisioning: count("PROVISIONING"),
+    pending: count("PENDING"),
+  };
 }
 
 function toActor(user: User): Actor {
@@ -115,6 +137,8 @@ export class OrderService {
       order,
       mailboxes,
       auditLog,
+      summary: summarize(mailboxes),
+      inProgress: order.status === "PENDING" || order.status === "PROVISIONING",
       canRetry: canTransition(order.status, "PENDING", toActor(user)),
     };
   }
