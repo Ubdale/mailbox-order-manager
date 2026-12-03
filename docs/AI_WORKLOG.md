@@ -60,11 +60,12 @@ Each phase runs from the last commit of the previous phase to its own last commi
 | 2. Data layer (schema, migration, seed, repositories) | `e446f5c` → `cef4dd3` | 12-03 18:59 | 8 min |
 | 3. Services, providers, auth | `23bc478` → `4364cad` | 12-03 19:05 | 5 min |
 | 4. Worker (SKIP LOCKED, concurrency, crash recovery) | `02e37ad` → `da730eb` | 12-03 19:12 | 8 min |
-| 5. API + UI, first real database (Neon), first integration test run | `ab1c7b5` → `7fe4e15` | 12-03 23:06 | 3 h 54 min (mostly waiting for a database; Docker wasn't installed) |
+| 5. API + UI, first real database (Neon), first integration test run | `ab1c7b5` → `7fe4e15` | 12-03 23:06 | 3 h 54 min (mostly waiting for a database; Docker wasn't installed). Its 4 commits all have the time 23:06: see the note below. |
 | 6. Docs + first clean-clone check | `51ecf35` → `b154222` | 12-03 23:15 | 9 min |
 | After launch: Render blueprint (free tier), sign-up, UI redesign | `797e71c` → `5e65068` | 12-03 23:44 | 29 min |
 | Final phase: remove sign-up, spec audit fixes, README, ARCHITECTURE, this log, clean-clone check | `d5e06e2` → this commit | 12-04 00:19 | 35 min |
 
+- **Why Phase 5's four commits share 23:06 and the UI commit is large.** Phase 5 (API routes and UI) was written while there was no database yet, so the integration tests couldn't run. Once Neon was connected and the full suite passed against it for the first time, the work was committed back to back, split into four logical steps (`ab1c7b5` DB timeout fix, `c8900d6` customers-only rule, `7370600` API routes, `7fe4e15` UI). `7fe4e15` touches 21 files (+844 / −113) because it adds every page together: login, the customer order list, the create form, order detail and the admin list, plus the shared components and styles.
 - **Total elapsed from the first commit (12-03 18:05) to this commit (12-04 00:19):** about **6 h 14 min**, including idle time. Phase 0 isn't counted, because its start time is unknown.
 - **TODO (owner):** the session start time, and how much of Phase 5's 3 h 54 min was active work versus waiting (installing Docker, setting up Neon).
 - **TODO (owner):** time spent outside the session: creating the GitHub repo, setting up Render, recording the demo video.
