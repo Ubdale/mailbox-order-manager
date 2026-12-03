@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requirePageUser } from "@/src/auth/pageGuards";
 import { ORDER_STATUSES, PROVIDERS } from "@/src/domain/types";
+import { ForbiddenError } from "@/src/errors";
 import { getOrderService } from "@/src/services/OrderService";
 import { listOrdersQuerySchema, type ListOrdersQuery } from "@/src/validation/orderSchemas";
 import { EmptyState } from "../../_components/EmptyState";
@@ -18,7 +19,21 @@ function hrefFor(query: ListOrdersQuery, page: number): string {
 
 export default async function AdminOrdersPage({ searchParams }: PageProps<"/admin/orders">) {
   const user = await requirePageUser();
-  if (user.role !== "admin") {
+
+  const raw = await searchParams;
+  // Empty <select> values mean "any".
+  const parsed = listOrdersQuerySchema.safeParse({
+    status: raw.status || undefined,
+    provider: raw.provider || undefined,
+    page: raw.page,
+  });
+  const query = parsed.success ? parsed.data : listOrdersQuerySchema.parse({});
+
+  let result;
+  try {
+    result = await getOrderService().listAllOrders(user, query);
+  } catch (err) {
+    if (!(err instanceof ForbiddenError)) throw err;
     return (
       <div className="card card-body forbidden">
         <h1>403 – Forbidden</h1>
@@ -32,15 +47,6 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
     );
   }
 
-  const raw = await searchParams;
-  // Empty <select> values mean "any".
-  const parsed = listOrdersQuerySchema.safeParse({
-    status: raw.status || undefined,
-    provider: raw.provider || undefined,
-    page: raw.page,
-  });
-  const query = parsed.success ? parsed.data : listOrdersQuerySchema.parse({});
-  const result = await getOrderService().list(user, query);
   const filtered = Boolean(query.status || query.provider);
 
   return (

@@ -112,6 +112,22 @@ describe("OrderService authorization", () => {
     // A customer's filters never widen the scope beyond their own orders.
     expect((await service().list(bob, { ...paging, provider: "microsoft" })).total).toBe(0);
   });
+
+  it("listAllOrders is admin-only", async () => {
+    const [alice, admin] = await Promise.all([createUser(), createUser("admin")]);
+    await service().create(alice, input, "a1");
+    const paging = { page: 1, pageSize: 20 };
+
+    await expect(service().listAllOrders(alice, paging)).rejects.toBeInstanceOf(ForbiddenError);
+    expect((await service().listAllOrders(admin, paging)).total).toBe(1);
+  });
+
+  it("assertCanCreateOrders allows customers only", async () => {
+    const [alice, admin] = await Promise.all([createUser(), createUser("admin")]);
+
+    expect(() => service().assertCanCreateOrders(alice)).not.toThrow();
+    expect(() => service().assertCanCreateOrders(admin)).toThrow(ForbiddenError);
+  });
 });
 
 describe("OrderService.transition", () => {

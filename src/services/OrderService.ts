@@ -50,9 +50,7 @@ export class OrderService {
     input: CreateOrderInput,
     idempotencyKey: string,
   ): Promise<CreateOrderResult> {
-    if (user.role !== "customer") {
-      throw new ForbiddenError("Only customers can create orders");
-    }
+    this.assertCanCreateOrders(user);
     const existing = await orderRepository.findByIdempotencyKey(this.prisma, user.id, idempotencyKey);
     if (existing) return { order: existing, created: false };
 
@@ -79,6 +77,21 @@ export class OrderService {
       if (!winner) throw err;
       return { order: winner, created: false };
     }
+  }
+
+  /** Only customers place orders. Pages call this to decide whether to show the create form. */
+  assertCanCreateOrders(user: User): void {
+    if (user.role !== "customer") {
+      throw new ForbiddenError("Only customers can create orders");
+    }
+  }
+
+  /** The admin view of every customer's orders, filterable by status and provider. */
+  async listAllOrders(user: User, query: ListOrdersQuery): Promise<Page<Order>> {
+    if (user.role !== "admin") {
+      throw new ForbiddenError("Only admins can view all orders");
+    }
+    return this.list(user, query);
   }
 
   /** Customers only see their own orders; others look like they don't exist. */

@@ -1,11 +1,18 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requirePageUser } from "@/src/auth/pageGuards";
+import { ForbiddenError } from "@/src/errors";
+import { getOrderService } from "@/src/services/OrderService";
 import { CreateOrderForm } from "./CreateOrderForm";
 
 export default async function NewOrderPage() {
   const user = await requirePageUser();
-  if (user.role !== "customer") redirect("/admin/orders");
+  try {
+    getOrderService().assertCanCreateOrders(user);
+  } catch (err) {
+    if (err instanceof ForbiddenError) redirect("/admin/orders");
+    throw err;
+  }
 
   return (
     <div style={{ maxWidth: 560 }}>
